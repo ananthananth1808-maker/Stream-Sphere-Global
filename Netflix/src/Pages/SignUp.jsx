@@ -12,8 +12,9 @@ const SignUp = () => {
     const handleSignup = async (e) => {
         e.preventDefault();
         try {
-            await signup(username, email, password);
-            navigate("/profiles");
+            if (await signup(username, email, password)) {
+                navigate("/profiles");
+            }
         } catch (error) {
             console.error("Signup failed:", error);
         }

@@ -1,23 +1,52 @@
+
 import mongoose from "mongoose";
 
 export async function connectToDB() {
     try {
-        const uri = process.env.MONGO_URI;
+        const isTestMode = process.env.NODE_ENV === "test";
+
+        const uri = isTestMode
+            ? process.env.MONGO_TEST_URI
+            : process.env.MONGO_URI;
+
+        const expectedDatabase = isTestMode
+            ? "stream_sphere_test"
+            : "netflix";
+
         if (!uri) {
-            console.log("MONGO_URI is not set. Did dotenv load .env from the backend folder?");
-            process.exit(1);
+            throw new Error(
+                isTestMode
+                    ? "MONGO_TEST_URI is not set"
+                    : "MONGO_URI is not set"
+            );
         }
-        console.log("Connecting to MongoDB...");
+
+        console.log(
+            `Connecting to MongoDB (${isTestMode ? "TEST" : "PRODUCTION"} mode)...`
+        );
+
         const conn = await mongoose.connect(uri, {
-            family: 4, // Force IPv4 to avoid TLS handshake issues on some dual-stack networks
+            family: 4,
         });
-        console.log("SUCCESS: MongoDB connected", conn.connection.host);
+
+        const actualDatabase = conn.connection.db.databaseName;
+
+        if (actualDatabase !== expectedDatabase) {
+            await mongoose.disconnect();
+            throw new Error(
+                `Database mismatch! Expected ${expectedDatabase}, got ${actualDatabase}`
+            );
+        }
+
+        console.log(
+            `SUCCESS: MongoDB connected to ${actualDatabase}`,
+            conn.connection.host
+        );
+
     } catch (error) {
         console.error("CRITICAL: MongoDB Connection Error");
         console.error("- Message:", error.message);
-        if (error.message.includes("SSL routines")) {
-            console.error("- Suggested Fix: This is an SSL/TLS error. Please ensure your IP address is whitelisted in MongoDB Atlas Network Access (0.0.0.0/0).");
-        }
+        await mongoose.disconnect().catch(() => {});
         process.exit(1);
     }
 }

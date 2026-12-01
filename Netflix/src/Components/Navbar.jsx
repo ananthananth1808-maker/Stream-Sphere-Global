@@ -2,6 +2,7 @@ import { Search } from 'lucide-react'
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import useAuthStore from '../store/authstore'
+import toast from 'react-hot-toast'
 import logo from '../assets/logo.png'
 import profile_img from '../assets/profile_img.png'
 import streamsphereImg from '../assets/Streamsphere 1.png'
@@ -48,6 +49,13 @@ const Navbar = () => {
     const performSearch = () => {
         const query = searchTerm.trim();
         navigate(`/search?q=${encodeURIComponent(query)}`);
+    };
+
+    const handleLogout = async () => {
+        const confirmed = await logout();
+        if (!confirmed) {
+            toast.error('Logout could not be confirmed. Your server session may remain active; reconnect and reload to verify sign-out.');
+        }
     };
 
     const handleSearch = (e) => {
@@ -123,7 +131,7 @@ const Navbar = () => {
 
                     {user ? (
                         <button
-                            onClick={logout}
+                            onClick={handleLogout}
                             className='text-gray-300 hover:text-white text-xs md:text-sm cursor-pointer ml-2'
                         >
                             Sign Out

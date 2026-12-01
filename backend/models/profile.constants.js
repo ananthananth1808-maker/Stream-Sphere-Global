@@ -1,0 +1,2 @@
+export const PROFILE_NAME_MAX_LENGTH = 50;
+export const PROFILE_IMAGE_MAX_LENGTH = 2048;

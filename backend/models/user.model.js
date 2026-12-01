@@ -1,4 +1,8 @@
 import mongoose from 'mongoose';
+import {
+    PROFILE_IMAGE_MAX_LENGTH,
+    PROFILE_NAME_MAX_LENGTH
+} from './profile.constants.js';
 
 const userschema = mongoose.Schema({
     username: { type: String, required: true },
@@ -13,8 +17,8 @@ const userschema = mongoose.Schema({
 
     watchlist: [{ type: Object }],
     profiles: [{
-        name: { type: String },
-        image: { type: String },
+        name: { type: String, trim: true, maxlength: PROFILE_NAME_MAX_LENGTH },
+        image: { type: String, maxlength: PROFILE_IMAGE_MAX_LENGTH },
         watchlist: [{ type: Object }]
     }]
 });

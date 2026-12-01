@@ -11,8 +11,9 @@ const SignIn = () => {
     const handleSignin = async (e) => {
         e.preventDefault();
         try {
-            await signin(email, password);
-            navigate("/profiles");
+            if (await signin(email, password)) {
+                navigate("/profiles");
+            }
         } catch (error) {
             console.error("Login failed:", error);
         }

@@ -24,7 +24,7 @@ const ContactUs = () => {
     setIsSubmitting(true);
 
     try {
-      const response = await axios.post('http://localhost:3000/api/contact', formData);
+      const response = await axios.post('/api/contact', formData);
       toast.success(response.data.message);
       setFormData({ name: '', email: '', subject: '', message: '' });
     } catch (error) {

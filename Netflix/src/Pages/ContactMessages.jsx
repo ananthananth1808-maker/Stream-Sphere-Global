@@ -1,26 +1,62 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Mail, Calendar, MessageSquare } from 'lucide-react';
+import useAuthStore from '../store/authstore';
 
 const ContactMessages = () => {
+  const user = useAuthStore((state) => state.user);
+  const invalidateSession = useAuthStore((state) => state.invalidateSession);
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all');
 
   useEffect(() => {
-    fetchContacts();
-  }, []);
-
-  const fetchContacts = async () => {
-    try {
-      const response = await axios.get('http://localhost:3000/api/contacts');
-      setContacts(response.data);
+    if (!user) {
+      setContacts([]);
       setLoading(false);
-    } catch (error) {
-      console.error('Error fetching contacts:', error);
-      setLoading(false);
+      return undefined;
     }
-  };
+
+    let active = true;
+    setContacts([]);
+    setLoading(true);
+    setError(null);
+
+    const fetchContacts = async () => {
+      try {
+        const response = await axios.get('/api/contacts');
+        if (active) {
+          setContacts(response.data);
+        }
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+
+        const status = error.response?.status;
+        if (status === 401) {
+          setContacts([]);
+          invalidateSession({ broadcast: true });
+          setError('Please sign in to view contact messages.');
+        } else if (status === 403) {
+          setContacts([]);
+          setError('You do not have permission to view contact messages.');
+        } else {
+          setError('Unable to load contact messages. Please try again later.');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchContacts();
+    return () => {
+      active = false;
+    };
+  }, [user, invalidateSession]);
 
   const filteredContacts = contacts.filter(contact => {
     if (filter === 'all') return true;
@@ -67,7 +103,11 @@ const ContactMessages = () => {
           </div>
         </div>
 
-        {filteredContacts.length === 0 ? (
+        {error ? (
+          <div className='text-center py-20' role='alert'>
+            <p className='text-xl text-red-400'>{error}</p>
+          </div>
+        ) : filteredContacts.length === 0 ? (
           <div className='text-center py-20'>
             <MessageSquare className='w-16 h-16 mx-auto mb-4 text-gray-600' />
             <p className='text-xl text-gray-400'>No messages yet</p>
