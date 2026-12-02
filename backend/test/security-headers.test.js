@@ -47,6 +47,13 @@ test("Helmet security headers", async (t) => {
             const headers = await request(server);
 
             assert.match(headers["content-security-policy"], /default-src 'self'/);
+            assert.match(
+                headers["content-security-policy"],
+                /img-src 'self' data: https:\/\/image\.tmdb\.org https:\/\/placehold\.co/
+            );
+            assert.match(headers["content-security-policy"], /script-src 'self'/);
+            assert.match(headers["content-security-policy"], /object-src 'none'/);
+            assert.doesNotMatch(headers["content-security-policy"], /img-src[^;]*\*/);
             assert.equal(headers["strict-transport-security"], "max-age=31536000; includeSubDomains");
             assert.equal(headers["x-content-type-options"], "nosniff");
             assert.equal(headers["x-frame-options"], "SAMEORIGIN");

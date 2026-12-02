@@ -16,6 +16,12 @@ import createAuthRouter from "./routes/auth.routes.js";
 import createProfileRouter from "./routes/profile.routes.js";
 import createUserRouter from "./routes/user.routes.js";
 import createWatchlistRouter from "./routes/watchlist.routes.js";
+import createTmdbRouter from "./routes/tmdb.routes.js";
+import {
+    fetchGroqRecommendations,
+    GroqRecommendationError,
+    logAiRecommendationsInternalError
+} from "./groq-recommendations.js";
 import {
     createJsonBodyParser,
     jsonBodyParserErrorHandler
@@ -273,7 +279,7 @@ app.use(createContactSubmissionRouter({
 }));
 
 
-// AI MOVIE RECOMMENDATIONS - SERVER-SIDE GEMINI API
+// AI MOVIE RECOMMENDATIONS - SERVER-SIDE GROQ API
 app.post('/api/ai/recommendations', async (req, res) => {
     // Require a logged-in user
     const { token } = req.cookies;
@@ -316,17 +322,8 @@ app.post('/api/ai/recommendations', async (req, res) => {
             }
         }
 
-        // Confirm server-side Gemini key exists
-        if (!process.env.GEMINI_API_KEY) {
-            console.error("Gemini API key is missing from backend environment.");
-            return res.status(500).json({
-                message: "AI service is not configured."
-            });
-        }
-
-        // Construct prompt on the backend
         const prompt = `
-Recommend exactly 10 real movies using these preferences:
+Recommend exactly 10 real movies using all of these preferences:
 
 Genre: ${genre}
 Mood: ${mood}
@@ -334,70 +331,21 @@ Decade: ${decade}
 Language: ${language}
 Preferred length: ${length}
 
-Return only a valid JSON array containing 10 movie titles as strings.
-Do not include explanations, markdown, or code blocks.
+Return a JSON object with one property named "recommendations". Its value must be an
+array of exactly 10 non-empty movie title strings. Do not include explanations,
+markdown, or code blocks.
 `;
 
-        // Call Gemini from the backend
-        const geminiResponse = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
-            encodeURIComponent(process.env.GEMINI_API_KEY),
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    contents: [
-                        {
-                            parts: [{ text: prompt }]
-                        }
-                    ],
-                    generationConfig: {
-                        responseMimeType: "application/json"
-                    }
-                })
-            }
-        );
-
-        const data = await geminiResponse.json();
-
-        if (!geminiResponse.ok) {
-            console.error("Gemini API error:", geminiResponse.status);
-            return res.status(502).json({
-                message: "Gemini service is temporarily unavailable."
-            });
-        }
-
-        const generatedText =
-            data.candidates?.[0]?.content?.parts?.[0]?.text;
-
-        if (!generatedText) {
-            return res.status(502).json({
-                message: "Gemini returned an empty response."
-            });
-        }
-
-        // Validate Gemini JSON response
         let movieTitles;
-
         try {
-            movieTitles = JSON.parse(generatedText);
-        } catch {
-            return res.status(502).json({
-                message: "Gemini returned invalid recommendation data."
-            });
-        }
+            movieTitles = await fetchGroqRecommendations(prompt);
+        } catch (error) {
+            if (!(error instanceof GroqRecommendationError)) {
+                throw error;
+            }
 
-        if (
-            !Array.isArray(movieTitles) ||
-            movieTitles.length !== 10 ||
-            !movieTitles.every(
-                title => typeof title === "string" && title.trim().length > 0
-            )
-        ) {
-            return res.status(502).json({
-                message: "Gemini returned an unexpected recommendation format."
+            return res.status(error.statusCode).json({
+                message: error.publicMessage
             });
         }
 
@@ -415,13 +363,25 @@ Do not include explanations, markdown, or code blocks.
             });
         }
 
-        console.error("AI recommendation error:", error.message);
+        logAiRecommendationsInternalError(error);
 
         return res.status(500).json({
             message: "Failed to generate recommendations."
         });
     }
 });
+
+const tmdbLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: {
+        message: "Too many TMDB requests. Please try again later."
+    },
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
+app.use("/api/tmdb", createTmdbRouter({ tmdbLimiter }));
 
 if (process.env.NODE_ENV === "production") {
     app.use(createFrontendRouter());
