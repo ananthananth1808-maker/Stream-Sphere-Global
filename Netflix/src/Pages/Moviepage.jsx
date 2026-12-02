@@ -58,7 +58,7 @@ const Moviepage = () => {
   if (error || !movie) {
     return (
       <div className='flex items-center justify-center h-screen'>
-        <span className='text-xl text-red-500'>TMDB: {error || "Title unavailable."}</span>
+        <span className='text-xl text-red-500'>Unable to load this title.</span>
       </div>
     );
   }

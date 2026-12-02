@@ -70,7 +70,7 @@ const Search = () => {
                 </div>
             ) : error ? (
                 <div className="text-center py-20">
-                    <p className="text-xl text-red-400">TMDB: {error}</p>
+                    <p className="text-xl text-red-400">Unable to load search results.</p>
                     <button
                         type="button"
                         onClick={() => setRetryAttempt((attempt) => attempt + 1)}

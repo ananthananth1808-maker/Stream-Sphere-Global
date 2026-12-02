@@ -1,6 +1,5 @@
 
-const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
-const BASE_URL = "https://api.themoviedb.org/3";
+const BASE_URL = "/api/tmdb";
 const REQUEST_DEDUPE_WINDOW_MS = 1500;
 const inFlightRequests = new Map();
 export const POSTER_BASE_URL = "https://image.tmdb.org/t/p/w500";
@@ -29,10 +28,6 @@ export const getBackdropUrl = (path) =>
 
 export const fetchTmdbJson = async (endpoint, options = {}) => {
   try {
-    if (!API_KEY) {
-      throw new Error("TMDB API Key is missing. Check your .env file.");
-    }
-
     if (typeof endpoint !== "string") {
       throw new Error(
         `Invalid endpoint. Expected string, received: ${typeof endpoint}`
@@ -40,7 +35,6 @@ export const fetchTmdbJson = async (endpoint, options = {}) => {
     }
 
     const params = new URLSearchParams(options.params || {});
-    params.set("api_key", API_KEY);
     params.sort();
 
     const url = `${BASE_URL}/${endpoint.replace(/^\/+/, "")}?${params.toString()}`;
@@ -55,8 +49,6 @@ export const fetchTmdbJson = async (endpoint, options = {}) => {
       }
     }
 
-    console.log("TMDB Request:", url.replace(API_KEY, "HIDDEN"));
-
     const requestEntry = {
       promise: null,
       settled: false,
@@ -66,11 +58,16 @@ export const fetchTmdbJson = async (endpoint, options = {}) => {
       const response = await fetch(url);
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        let errorData = {};
+        try {
+          errorData = await response.json();
+        } catch {
+          errorData = {};
+        }
 
         const error = new Error(
           `TMDB Error ${response.status}: ${
-            errorData.status_message || response.statusText
+            errorData.message || response.statusText
           }`
         );
         error.status = response.status;

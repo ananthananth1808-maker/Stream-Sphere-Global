@@ -117,9 +117,7 @@ const Navbar = () => {
                                     className='absolute top-2 right-3 w-4 h-4 text-gray-400 group-hover:text-white transition-colors cursor-pointer active:scale-95'
                                 />
                             </div>
-                            <Link to={user ? "/Ai-Recommendation" : "/signin"}>
-                                <button className='bg-[#e50914] hover:bg-red-700 px-4 py-1.5 text-white cursor-pointer rounded-sm text-xs font-semibold' >AI Pick</button>
-                            </Link>
+                            
                         </>
                     )}
 

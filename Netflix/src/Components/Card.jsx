@@ -65,7 +65,7 @@ const Card = ({ title, category, mediaType = "movie", data }) => {
         <p className="text-gray-400">Loading...</p>
       ) : error ? (
         <div className="text-red-400">
-          <p>TMDB: {error}</p>
+          <p>Unable to load titles.</p>
           <button
             type="button"
             onClick={() => setRetryAttempt((attempt) => attempt + 1)}

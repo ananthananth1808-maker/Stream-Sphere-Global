@@ -63,7 +63,7 @@ const RecommendedMovies = ({ movieTitles }) => {
     }
 
     if (error) {
-        return <p className="text-red-400 text-center py-10">TMDB: {error}</p>;
+        return <p className="text-red-400 text-center py-10">Unable to load recommendations.</p>;
     }
 
     return (

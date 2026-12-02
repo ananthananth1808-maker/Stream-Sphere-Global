@@ -33,7 +33,7 @@ const Hero = ({ mediaType = "movie" }) => {
           const randomIndex = Math.floor(Math.random() * res.results.length);
           setMovie(res.results[randomIndex]);
         } else {
-          setError("TMDB returned no featured titles. Please retry.");
+          setError(`${mediaType === "tv" ? "TV shows" : "Movies"} returned no featured titles. Please retry.`);
         }
       } catch (err) {
         if (active) setError(getTmdbErrorMessage(err));
@@ -61,7 +61,7 @@ const Hero = ({ mediaType = "movie" }) => {
     return (
       <div className="h-[70vh] w-full bg-[#141414] rounded-2xl flex flex-col items-center justify-center gap-4">
         <span className={error ? "text-red-400" : "text-gray-600"}>
-          {error ? `TMDB: ${error}` : "Loading..."}
+          {error ? "Unable to load the featured title." : "Loading..."}
         </span>
         {error && (
           <button
