@@ -128,7 +128,7 @@ export default function createFrontendRouter({
         if (
             !explicitlyAcceptsHtml(req.get("accept")) ||
             isStaticAssetPath(normalizedPath.toLowerCase()) ||
-            !isFrontendRoute(normalizedPath)
+            (!isFrontendRoute(normalizedPath) && path.extname(normalizedPath) !== "")
         ) {
             return next();
         }

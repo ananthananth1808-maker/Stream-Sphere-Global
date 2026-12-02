@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import express from "express";
 import test from "node:test";
+import { corsErrorHandler, createCorsMiddleware } from "../cors-policy.js";
 import createContactSubmissionRouter from "../routes/contact-submission.routes.js";
 import createFrontendRouter from "../frontend-serving.js";
 
@@ -55,6 +56,7 @@ test("production frontend routing", async (t) => {
         await mkdir(path.join(distDir, "assets"), { recursive: true });
         await writeFile(path.join(distDir, "index.html"), indexHtml);
         await writeFile(path.join(distDir, "assets", "app.js"), "window.testAsset = true;");
+        await writeFile(path.join(distDir, "assets", "app.css"), "body { color: white; }");
 
         delete process.env.EMAIL_USER;
         delete process.env.EMAIL_PASS;
@@ -75,7 +77,13 @@ test("production frontend routing", async (t) => {
         }
 
         const app = express();
+        app.use("/api", createCorsMiddleware({
+            clientUrl: "https://frontend.example",
+            nodeEnv: "production"
+        }));
+        app.use("/api", corsErrorHandler);
         app.use(express.json());
+        app.get("/api/probe", (req, res) => res.status(200).json({ ok: true }));
         app.use(createContactSubmissionRouter({
             ContactModel: FakeContactModel,
             contactLimiter: (req, res, next) => next()
@@ -124,10 +132,34 @@ test("production frontend routing", async (t) => {
         await t.test("serves existing static assets", async () => {
             const existingAsset = await request(server, {
                 path: "/assets/app.js",
-                headers: { Accept: "*/*" }
+                headers: {
+                    Accept: "*/*",
+                    Origin: "https://stream-sphere-qpdj.onrender.com"
+                }
             });
             assert.equal(existingAsset.status, 200);
             assert.equal(existingAsset.body, "window.testAsset = true;");
+            assert.match(existingAsset.headers["content-type"], /^text\/javascript\b/);
+
+            const existingStylesheet = await request(server, {
+                path: "/assets/app.css",
+                headers: {
+                    Accept: "text/css",
+                    Origin: "https://stream-sphere-qpdj.onrender.com"
+                }
+            });
+            assert.equal(existingStylesheet.status, 200);
+            assert.equal(existingStylesheet.body, "body { color: white; }");
+            assert.match(existingStylesheet.headers["content-type"], /^text\/css\b/);
+        });
+
+        await t.test("keeps CORS origin restrictions on API routes", async () => {
+            const response = await request(server, {
+                path: "/api/probe",
+                headers: { Origin: "https://untrusted.example" }
+            });
+            assert.equal(response.status, 403);
+            assert.deepEqual(JSON.parse(response.body), { message: "Origin not allowed" });
         });
 
         await t.test("does not use a wildcard Accept header as HTML navigation", async () => {
@@ -189,14 +221,23 @@ test("production frontend routing", async (t) => {
             }
         });
 
-        await t.test("does not serve the app for unrelated two-segment paths", async () => {
+        await t.test("uses the frontend fallback for unknown HTML routes", async () => {
             for (const route of ["/unknown/missing", "/random/path"]) {
                 const response = await request(server, {
                     path: route,
                     headers: { Accept: "text/html" }
                 });
-                assert.equal(response.status, 404, route);
-                assert.notEqual(response.body, indexHtml, route);
+                assert.equal(response.status, 200, route);
+                assert.equal(response.body, indexHtml, route);
+            }
+
+            for (const assetPath of ["/missing.css", "/missing.png"]) {
+                const response = await request(server, {
+                    path: assetPath,
+                    headers: { Accept: "text/html" }
+                });
+                assert.equal(response.status, 404, assetPath);
+                assert.notEqual(response.body, indexHtml, assetPath);
             }
         });
 

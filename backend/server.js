@@ -34,11 +34,11 @@ console.log(
 const app = express();
 app.use(cookieParser());
 app.use(createSecurityHeadersMiddleware({ nodeEnv: process.env.NODE_ENV }));
-app.use(createCorsMiddleware({
+app.use("/api", createCorsMiddleware({
     clientUrl: process.env.CLIENT_URL,
     nodeEnv: process.env.NODE_ENV
 }));
-app.use(corsErrorHandler);
+app.use("/api", corsErrorHandler);
 
 app.use(createJsonBodyParser());
 app.use(jsonBodyParserErrorHandler);
